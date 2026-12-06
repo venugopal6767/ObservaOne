@@ -13,6 +13,11 @@ const LOOK: Record<string, [string, string]> = {
   prometheus: ['P', '#e6522c'], alertmanager: ['A', '#ef4444'], loki: ['L', '#f59e0b'],
   tempo: ['T', '#3b82f6'], services: ['S', '#a855f7'], grafana: ['G', '#f97316'],
 };
+// which pages stop working when a source is down (shown so a failed test says what it breaks)
+const USED_BY: Record<string, string> = {
+  prometheus: 'Overview, Infrastructure, Metrics, Alerts', alertmanager: 'Alerts, Channels, Silences',
+  loki: 'Logs, host Logs tab', tempo: 'Traces', services: 'Services, Overview', grafana: 'Dashboards',
+};
 
 export default function DataSources() {
   const { can } = useApp();
@@ -39,13 +44,23 @@ export default function DataSources() {
 
   return (
     <>
-      <PageHead title="Data Sources" sub="Configure and manage your data sources" actions={<button className="btn btn-primary" onClick={testAll}><RefreshCw size={14} />Test all</button>} />
+      <PageHead title="Data Sources" sub="The parts of the monitoring stack ObservaOne reads from. Pages that need a missing source say so." actions={<button className="btn btn-primary" onClick={testAll}><RefreshCw size={14} />Test all</button>} />
+      {(() => {
+        const bad = (q.data || []).filter((d) => status[d.id] && !status[d.id].testing && !status[d.id].ok && status[d.id].message !== 'Not configured');
+        if (!bad.length) return null;
+        return (
+          <div className="error-box host-alert" role="status">
+            <span><b>{bad.length} of {q.data!.length} sources can't be reached.</b> {bad.map((d) => USED_BY[d.id] || d.name).join(', ')} {bad.length === 1 ? 'is' : 'are'} unavailable until {bad.map((d) => d.name).join(', ')} {bad.length === 1 ? 'answers' : 'answer'}.</span>
+            <span style={{ marginLeft: 'auto' }} className="dim">Check the container: <code>docker compose ps</code></span>
+          </div>
+        );
+      })()}
       {q.isPending ? <TableWrap label="Data sources"><StateView kind="loading" skeleton="table" /></TableWrap>
         : q.isError ? <TableWrap label="Data sources"><ErrorState error={q.error} what="Data sources" /></TableWrap> : (
           <>
             <TableWrap label="Data sources">
               <table className="tbl">
-                <thead><tr><th>Name</th><th>URL</th><th>Type</th><th>Status</th><th>Message</th><th /></tr></thead>
+                <thead><tr><th>Name</th><th>URL</th><th>Type</th><th>Status</th><th>Message</th><th>Used by</th><th /></tr></thead>
                 <tbody>
                   {q.data.map((d) => {
                     const [letter, c] = LOOK[d.id] || ['?', '#64748b'];
@@ -57,6 +72,7 @@ export default function DataSources() {
                         <td>{d.kind}</td>
                         <td>{pill(d)}</td>
                         <td className="dim" style={{ fontSize: 12, maxWidth: 280 }}>{s && !s.testing ? s.message : ''}{s?.ok && s.ms ? <span className="dim"> · {s.ms} ms</span> : null}</td>
+                        <td className="dim" style={{ fontSize: 12 }}>{USED_BY[d.id] || '-'}</td>
                         <td>
                           <div className="row-actions">
                             {can('integrations.manage') && d.id !== 'services' && <button className="icon-btn" title="Edit" aria-label={`Edit ${d.name}`} onClick={() => open((close) => <EditDs d={d} onClose={close} onSaved={(r) => { setStatus((x) => ({ ...x, [d.id]: r })); qc.invalidateQueries({ queryKey: ['datasources'] }); }} />)}><Pencil size={15} /></button>}

@@ -546,7 +546,7 @@ a.list-row:hover, button.list-row:hover { background: var(--accent-soft); text-d
 .order-btns { display: inline-flex; align-items: center; gap: 2px; }
 .order-btns .icon-btn { width: 24px; height: 24px; }
 .row-default td { background: var(--panel-2); }
-.route-try { margin-top: 16px; padding: 12px 14px; border: 1px dashed var(--border-2); border-radius: 10px; }
+.route-try { margin: 0 0 14px; padding: 12px 14px; border: 1px solid rgba(59,130,246,0.4); background: rgba(59,130,246,0.06); border-radius: 10px; }
 .route-try h3 { font-size: 14px; margin: 0 0 8px; }
 .route-try-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .route-try-f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
@@ -649,3 +649,18 @@ a.list-row:hover, button.list-row:hover { background: var(--accent-soft); text-d
 .status-chips button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border-2); background: var(--panel); color: var(--text); cursor: pointer; font: inherit; font-size: 12.5px; }
 .status-chips button b { color: var(--dim); font-weight: 600; }
 .status-chips button.active { background: var(--accent-soft); border-color: var(--accent); }
+
+/* ---------- host view: firing alerts banner ---------- */
+.host-alert { align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.host-alert > span { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- settings: side menu in two groups ---------- */
+.settings-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.settings-nav { flex: 1 1 200px; max-width: 230px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 12px; }
+.settings-nav > div { display: flex; flex-direction: column; gap: 2px; }
+.settings-nav-title { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); padding: 0 10px 6px; }
+.settings-nav button { text-align: left; min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.settings-nav button:hover { background: var(--panel-2); color: var(--text); }
+.settings-nav button.active { background: var(--accent-soft); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+.settings-body { flex: 999 1 520px; min-width: 0; }
+@media (max-width: 760px) { .settings-nav { max-width: none; position: static; flex-direction: row; flex-wrap: wrap; } .settings-nav > div { flex-direction: row; flex-wrap: wrap; align-items: center; } }

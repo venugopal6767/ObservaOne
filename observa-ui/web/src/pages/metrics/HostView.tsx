@@ -59,6 +59,7 @@ export default function HostView() {
           {canOpen('/alerting') && <button className="btn btn-primary" onClick={() => alert('cpu')}><Bell size={14} />Create alert</button>}
         </>} />
       <HealthStrip host={host} scrape={t} />
+      {canOpen('/alerting') && <HostAlertBanner host={host} onTab={() => setTab('alerts')} />}
       <div className="toolbar"><Tabs items={tabs} active={tab} onChange={setTab} label="Host sections" /></div>
 
       {tab === 'overview' && <HostOverview f={f} host={host} win={win} onAlert={alert} />}
@@ -90,7 +91,7 @@ function HostOverview({ f, host, win, onAlert }: { f: Filters; host: string; win
   const disk = useRange('disk', buildQuery({ metric: 'disk', filters: f, fn: 'max' }));
   const net = useRange('net', buildQuery({ metric: 'network', filters: f, fn: 'sum' }));
   const lastV = (q: { data?: { result: PromMatrix } }) => { const v = q.data?.result[0]?.values; return v?.length ? Number(v[v.length - 1][1]) : null; };
-  const tiles: [string, typeof cpu, string, string][] = [['CPU usage', cpu, 'percent', 'cpu'], ['Memory usage', mem, 'percent', 'memory'], ['Disk usage', disk, 'percent', 'disk'], ['Network in/out', net, 'Bps', 'network']];
+  const tiles: [string, typeof cpu, string, string][] = [['CPU usage', cpu, 'percent', 'cpu'], ['Memory usage', mem, 'percent', 'memory'], ['Disk used (fullest)', disk, 'percent', 'disk'], ['Network in/out', net, 'Bps', 'network']];
   return (
     <>
       <div className="kpi-row k4">
@@ -101,6 +102,8 @@ function HostOverview({ f, host, win, onAlert }: { f: Filters; host: string; win
               <div className="kpi-top"><span className="kpi-label">{label}</span><button className="linkish dim" style={{ marginLeft: 'auto', fontSize: 11.5 }} onClick={() => onAlert(id)}>Alert…</button></div>
               <div className={`kpi-val ${unit === 'percent' ? toneClass(v) : ''}`}>{v === null ? '-' : fmt(v, unit)}</div>
               {q.data?.result[0]?.values && q.data.result[0].values.length > 1 && <div className="kpi-spark"><Sparkline points={q.data.result[0].values} lineColor={pal[i]} /></div>}
+              {/* same colours as everywhere: amber from 80%, red from 90% */}
+              {unit === 'percent' && <div className="dim" style={{ fontSize: 11.5, marginTop: 4 }}>{v === null ? 'no data' : v >= 90 ? 'red: 90% or more' : v >= 80 ? 'amber: 80% or more' : `${(80 - v).toFixed(0)} pts below amber (80%)`}</div>}
             </div>
           );
         })}
@@ -155,6 +158,62 @@ function DiskTab({ h, win, f }: { h: string; win: boolean; f: Filters }) {
       </Panel>
       <ChartPanel title="Disk I/O (read + write)" unit="Bps" f={f} metric="disk" legend={win ? '{{volume}}' : '{{device}}'}
         query={win ? `rate(windows_logical_disk_read_bytes_total{${h}}[5m]) + rate(windows_logical_disk_write_bytes_total{${h}}[5m])` : `rate(node_disk_read_bytes_total{${h}}[5m]) + rate(node_disk_written_bytes_total{${h}}[5m])`} />
+      <div style={{ gridColumn: '1 / -1' }}><Filesystems h={h} win={win} /></div>
+    </div>
+  );
+}
+
+// every filesystem: used %, size, free, and when it fills up at the rate of the last 6 hours (only when it is growing)
+function Filesystems({ h, win }: { h: string; win: boolean }) {
+  const sel = win ? `volume!~"HarddiskVolume.*", ${h}` : `fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs|fuse.*", ${h}`;
+  const freeM = win ? 'windows_logical_disk_free_bytes' : 'node_filesystem_avail_bytes';
+  const sizeM = win ? 'windows_logical_disk_size_bytes' : 'node_filesystem_size_bytes';
+  const free = useInstant('fs-free', `${freeM}{${sel}}`);
+  const size = useInstant('fs-size', `${sizeM}{${sel}}`);
+  const fill = useInstant('fs-fill', `${freeM}{${sel}} / -deriv(${freeM}{${sel}}[6h]) > 0`);
+  const key = (m: Record<string, string>) => m.volume || m.mountpoint || m.device || legendName(m);
+  const sizes = new Map((size.data?.result || []).map((r) => [key(r.metric), Number(r.value[1])]));
+  const fills = new Map((fill.data?.result || []).map((r) => [key(r.metric), Number(r.value[1])]));
+  const rows = (free.data?.result || []).map((r) => {
+    const name = key(r.metric); const fr = Number(r.value[1]); const sz = sizes.get(name) || 0;
+    return { name, free: fr, size: sz, used: sz ? 100 - (100 * fr) / sz : null, fillsIn: fills.get(name) };
+  }).filter((x) => x.size > 0).sort((a, b) => (b.used ?? 0) - (a.used ?? 0));
+  const fillText = (sec?: number) => (sec === undefined || !Number.isFinite(sec) ? 'not growing' : sec < 3600 ? 'within an hour' : sec < 86400 ? `~${Math.round(sec / 3600)} h` : sec < 90 * 86400 ? `~${Math.round(sec / 86400)} days` : 'not soon');
+  return (
+    <Panel title="Filesystems" right={<Pill tone="muted" title="Fills in: at the rate of the last 6 hours">Now</Pill>}>
+      {free.isPending ? <StateView kind="loading" /> : free.isError ? <ErrorState error={free.error} what="Filesystems" /> : !rows.length ? <StateView kind="empty" title="No filesystem data for this host" /> : (
+        <TableWrap label="Filesystems">
+          <table className="tbl compact">
+            <thead><tr><th>{win ? 'Volume' : 'Mount'}</th><th className="num">Used</th><th className="num">Size</th><th className="num">Free</th><th>Fills in</th></tr></thead>
+            <tbody>{rows.map((x) => (
+              <tr key={x.name}>
+                <td className="mono">{x.name}</td>
+                <td className={`num ${toneClass(x.used)}`}>{x.used === null ? '-' : `${x.used.toFixed(1)}%`}</td>
+                <td className="num">{fmt(x.size, 'bytes')}</td><td className="num">{fmt(x.free, 'bytes')}</td>
+                <td className={x.fillsIn !== undefined && x.fillsIn < 7 * 86400 ? 'c-orange' : 'dim'}>{fillText(x.fillsIn)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </TableWrap>
+      )}
+    </Panel>
+  );
+}
+
+// firing alerts for this server, on top of the page: what is wrong and where to act
+function HostAlertBanner({ host, onTab }: { host: string; onTab: () => void }) {
+  const q = usePlainQuery(['alerts-list'], () => api<{ alerts: { fingerprint: string; name: string; severity: string; state: string; startsAt: string; summary: string; labels: Record<string, string> }[] }>('/alerts'));
+  const rows = (q.data?.alerts || []).filter((a) => a.state !== 'suppressed' && (a.labels.host === host || a.labels.instance?.split(':')[0] === host || a.labels.node === host));
+  if (!rows.length) return null;
+  const crit = rows.some((a) => a.severity === 'critical');
+  const first = rows[0];
+  return (
+    <div className={crit ? 'error-box host-alert' : 'warn-box host-alert'} role="status">
+      <span><b>{first.name}</b>{first.summary ? `: ${first.summary}` : ''} · firing {ago(first.startsAt)}{rows.length > 1 ? ` · and ${rows.length - 1} more` : ''}</span>
+      <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+        <button className="btn btn-sm" onClick={onTab}>Alerts for this server</button>
+        <Link className="btn btn-sm" to={`/alerting/active?tab=firing&q=${encodeURIComponent(host)}`}>Open in Alerts</Link>
+      </span>
     </div>
   );
 }

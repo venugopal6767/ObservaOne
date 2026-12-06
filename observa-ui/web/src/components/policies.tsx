@@ -1,6 +1,7 @@
-// Alerts -> Notification Policies: which alerts go to which channels, grouped and repeated how.
+// Alerts -> Who gets notified (notification policies): which alerts go to which channels, grouped and repeated how.
 // Checked top to bottom: the first policy whose conditions all match sends the alert (unless it says "continue");
 // the Default policy takes everything else. A rule can also name its policy in Create alert.
+import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, ArrowUp, ArrowDown, Pencil, Trash2, X, Mail, MessageSquare, Hash, Webhook, Siren, CornerDownRight } from 'lucide-react';
@@ -29,7 +30,7 @@ export function MatcherChips({ ms }: { ms: Matcher[] }) {
   return <span className="cond-chips">{ms.map((m, i) => <span key={i} className="cond-chip"><b>{LABEL_NAME[m.label] || m.label}</b> {m.op === '=' ? '=' : m.op === '!=' ? '≠' : opWord(m.op)} <span className="mono">{m.value}</span></span>)}</span>;
 }
 function ChannelChips({ p }: { p: Policy }) {
-  if (!p.channelNames.length) return <span className="c-orange">no channel: not sent</span>;
+  if (!p.channelNames.length) return <Link to="/alerting/channels" className="c-orange">no channel: add one</Link>;
   return <span className="cond-chips">{p.channelNames.map((c) => { const I = CH_ICON[c.type] || Webhook; return <span key={c.id} className={`ch-chip ${c.enabled ? '' : 'off'}`} title={c.enabled ? c.name : `${c.name} (disabled)`}><I size={12} /> {c.name}</span>; })}</span>;
 }
 
@@ -70,6 +71,8 @@ export function Policies() {
         <p className="muted" style={{ margin: 0 }}>An alert is checked against the policies <b>top to bottom</b>; the first whose conditions all match sends it (to all its channels). <b>Default</b> takes every alert nothing above matched.{d.activeAlerts !== null && <> {d.activeAlerts} alert{d.activeAlerts === 1 ? ' is' : 's are'} active now.</>}</p>
         {manage && <button className="btn btn-primary" onClick={() => edit()}><Plus size={15} /> New policy</button>}
       </div>
+      {/* the tester answers the question people come here with, so it sits above the list */}
+      <PreviewRouting />
       <TableWrap label="Notification policies">
         <table className="tbl policies-tbl">
           <thead><tr><th style={{ width: 1 }}>#</th><th>Policy</th><th>When the alert has</th><th>Send to</th><th>Grouping & timing</th><th className="num">Active now</th><th>On</th>{manage && <th style={{ width: 1 }} />}</tr></thead>
@@ -111,7 +114,6 @@ export function Policies() {
           </tbody>
         </table>
       </TableWrap>
-      <PreviewRouting />
     </>
   );
 }

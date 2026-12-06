@@ -7,15 +7,16 @@ import { Plus, Copy, KeyRound } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ago, browserName, dateTime, dateTimeZ, timeHeader, timeTitle } from '@/lib/format';
 import { useApp } from '@/app/AppContext';
-import { ErrorState, Field, InfoBox, Modal, PageHead, Panel, Pill, Select, StateView, Tabs, TableWrap, Time, copyText, toast, useDialogs } from '@/components/ui';
+import { ErrorState, Field, InfoBox, Modal, PageHead, Panel, Pill, Select, StateView, TableWrap, Time, copyText, toast, useDialogs } from '@/components/ui';
 import { MfaSetup, RecoveryCodes } from './Mfa';
 import { UsersTab, RolesTab, TeamsTab, SecurityTab, ModulesTab, AuditTab, TenantsTab } from './SettingsAdmin';
 
-const ALL_TABS: [string, string, string | null][] = [
-  ['profile', 'My profile', null], ['sessions', 'Sessions', null], ['apikeys', 'API keys', null],
-  ['users', 'Users', 'users.manage'], ['roles', 'Roles', 'users.manage'], ['teams', 'Teams', null], ['tenants', 'Tenants', 'users.manage'],
-  ['security', 'Security', 'settings.manage'], ['modules', 'Modules', 'settings.manage'], ['audit', 'Audit log', 'audit.read'],
-  ['api', 'API reference', null], ['about', 'About', null],
+// two groups (UI/UX review: split profile from administration): what is yours, and what admins run for everyone
+const ALL_TABS: [string, string, string | null, 'mine' | 'admin'][] = [
+  ['profile', 'My profile', null, 'mine'], ['sessions', 'Sessions', null, 'mine'], ['apikeys', 'API keys', null, 'mine'],
+  ['users', 'Users', 'users.manage', 'admin'], ['roles', 'Roles', 'users.manage', 'admin'], ['teams', 'Teams', null, 'admin'], ['tenants', 'Tenants', 'users.manage', 'admin'],
+  ['security', 'Sign-in & security', 'settings.manage', 'admin'], ['modules', 'Modules', 'settings.manage', 'admin'], ['audit', 'Audit log', 'audit.read', 'admin'],
+  ['api', 'API reference', null, 'admin'], ['about', 'About', null, 'admin'],
 ];
 
 export default function Settings() {
@@ -29,9 +30,22 @@ export default function Settings() {
   const Body = { profile: Profile, sessions: Sessions, apikeys: ApiKeys, users: UsersTab, roles: RolesTab, teams: TeamsTab, tenants: TenantsTab, security: SecurityTab, modules: ModulesTab, audit: AuditTab, api: ApiRef, about: About }[tab]!;
   return (
     <>
-      <PageHead title="Settings" sub="Your account, security, users, roles, teams and API access" />
-      <div className="tabs-scroll"><Tabs items={tabs.map(([k, l]) => [k, l] as [string, string])} active={tab} onChange={setTab} label="Settings sections" /></div>
-      <div style={{ marginTop: 14 }}><Body /></div>
+      <PageHead title="Settings" sub="Your account, and the administration of users, sign-in, modules and audit" />
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Settings sections">
+          {(['mine', 'admin'] as const).map((g) => {
+            const items = tabs.filter((x) => x[3] === g);
+            if (!items.length) return null;
+            return (
+              <div key={g}>
+                <div className="settings-nav-title">{g === 'mine' ? 'Your account' : 'Administration'}</div>
+                {items.map(([k, l]) => <button key={k} className={tab === k ? 'active' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{l}</button>)}
+              </div>
+            );
+          })}
+        </nav>
+        <div className="settings-body"><Body /></div>
+      </div>
     </>
   );
 }
