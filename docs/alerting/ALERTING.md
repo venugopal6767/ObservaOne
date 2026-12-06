@@ -42,13 +42,12 @@ open the right one):
 
 | Page | What it shows |
 |---|---|
-| **Overview** (`/alerting`) | Firing now (critical count), Pending, Resolved in the time range, Muted now; the firing alerts; the most frequent alerts and most affected hosts; notification health (channels connected / failing, policies, a channel in no policy, a Default policy without channel) |
+| **Overview** (`/alerting`) | a banner when no channel is connected or the Default policy has none (*Connect a channel* / *Fix Default policy*); Firing now (critical count), Pending, Resolved in the time range, Muted now; the firing alerts; the most frequent alerts and most affected hosts; notification health (channels connected / failing, policies, a channel in no policy, a Default policy without channel) |
 | **Active Alerts** (`/alerting/active`) | tabs All / Firing / Pending / Resolved with counts; filters Severity, Environment, search; columns Severity, Alert Name, State (Silenced / Muted), Host / Resource, Current Value (peak when resolved), Duration, Team, Actions (host metrics, investigate, ⋮ Details / Open host / Runbook / Silence). A click on a row opens the **preview** under the table: state, current value, threshold, started, duration, severity, the graph against the threshold, Open Metrics / Open Host / Runbook / Details |
 | **Alert Rules** (`/alerting/rules`) | every rule Prometheus runs (search, state, group, query); *Create alert*; rules created here can be deleted |
-| **Notification Policies** (`/alerting/policies`) | which alerts go to which channels (below) |
-| **Notification Channels** (`/alerting/channels`) | where alerts are sent (below) |
-| **Silences** (`/alerting/silences`) | silences with their matchers, how many alerts each mutes now, *End now* |
-| **Inhibition** (`/alerting/inhibition`) | each inhibition rule in words ("while an alert where alertname matches ServerDown is firing, mute alerts where severity is warning with the same host"), how many it mutes now, and the alerts muted right now with the alert muting them |
+| **Who gets notified** (`/alerting/policies`, the notification policies) | which alerts go to which channels (below) |
+| **Channels** (`/alerting/channels`, the notification channels) | where alerts are sent (below) |
+| **Silences & maintenance** (`/alerting/silences`) | silences with their matchers, how many alerts each mutes now, *End now*; under them **Automatic muting** (the inhibition rules, `/alerting/inhibition` still opens it): each inhibition rule in words ("while an alert where alertname matches ServerDown is firing, mute alerts where severity is warning with the same host"), how many it mutes now, and the alerts muted right now with the alert muting them |
 
 * **Create alert**, no query needed (default, *Pick a metric*): choose a metric by name (CPU usage, Memory usage,
   Disk usage, Network, Load, pod / service / database / VMware metrics ...), the environment and server (or all), the
@@ -141,7 +140,7 @@ New rules can use them: `observaone:host_cpu_usage:percent > 85`.
   5 teams + 2 critical routes -> 6 policies + Default, same channels and repeat intervals, `amtool check-config` SUCCESS.
   Channels written by hand in `alertmanager.yml` are not used by policies (the Channels page lists them: add them in
   ObservaOne).
-* **Inhibition** (base file, shown on the Inhibition page): ServerDown or AgentNotReporting mutes that host's warnings
+* **Inhibition** (base file, shown under Automatic muting on Silences & maintenance): ServerDown or AgentNotReporting mutes that host's warnings
   (matched on `host`); a critical disk alert mutes the warning and the forecast for the same disk.
 
 ## How channels reach Alertmanager

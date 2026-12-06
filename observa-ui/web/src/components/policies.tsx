@@ -210,7 +210,7 @@ function PolicyDialog({ policy, channels, suggestions, defaults, onClose, onDone
 
         <h4>Notification channels</h4>
         <p className="muted" style={{ margin: '0 0 8px' }}>Send to the following channels.</p>
-        {!channels.length ? <InfoBox>No channel yet: add one under Notification Channels.</InfoBox> : (
+        {!channels.length ? <InfoBox>No channel yet: add one under Channels.</InfoBox> : (
           <div className="ch-checks">
             {channels.map((c) => { const I = CH_ICON[c.type] || Webhook; return (
               <label key={c.id} className={`check-row ch-check ${c.enabled ? '' : 'off'}`}>

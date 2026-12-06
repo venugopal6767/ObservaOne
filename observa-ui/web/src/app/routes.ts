@@ -16,28 +16,29 @@ export const ALERT_PAGES: SubItem[] = [
   { path: '/alerting', label: 'Overview', keywords: 'alerts summary' },
   { path: '/alerting/active', label: 'Active Alerts', keywords: 'firing pending resolved' },
   { path: '/alerting/rules', label: 'Alert Rules', keywords: 'rules create alert' },
-  { path: '/alerting/policies', label: 'Notification Policies', keywords: 'routing who gets what' },
-  { path: '/alerting/channels', label: 'Notification Channels', keywords: 'slack teams email webhook pagerduty' },
-  { path: '/alerting/silences', label: 'Silences', keywords: 'mute maintenance' },
-  { path: '/alerting/inhibition', label: 'Inhibition', keywords: 'suppress muted' },
+  { path: '/alerting/policies', label: 'Who gets notified', keywords: 'notification policies routing who gets what' },
+  { path: '/alerting/channels', label: 'Channels', keywords: 'notification channels slack teams email webhook pagerduty' },
+  // inhibition ("automatic muting") is shown on the same page: /alerting/inhibition still opens it
+  { path: '/alerting/silences', label: 'Silences & maintenance', keywords: 'mute maintenance inhibition suppress automatic muting' },
 ];
 
 export const NAV_SECTIONS: NavSection[] = [
   { title: null, items: [{ path: '/overview', label: 'Overview', icon: 'overview', keywords: 'home summary' }] },
+  // three sections (UI/UX review): what you look at, what you act on, what you set up
   {
     title: 'Observe',
     items: [
-      { path: '/dashboards', label: 'Dashboards', icon: 'dashboards', module: 'dashboards' },
+      { path: '/infrastructure', label: 'Infrastructure', icon: 'infrastructure', module: 'infrastructure', keywords: 'hosts servers nodes' },
       { path: '/metrics', label: 'Metrics', icon: 'metrics', module: 'metrics', keywords: 'promql prometheus explorer' },
       { path: '/logs', label: 'Logs', icon: 'logs', module: 'logs', keywords: 'loki logql search' },
       { path: '/traces', label: 'Traces', icon: 'traces', module: 'traces', keywords: 'tempo spans apm' },
+      { path: '/services', label: 'Services', icon: 'services', module: 'services', keywords: 'apm red latency errors applications' },
+      { path: '/dashboards', label: 'Dashboards', icon: 'dashboards', module: 'dashboards' },
     ],
   },
-  { title: 'Applications', items: [{ path: '/services', label: 'Services', icon: 'services', module: 'services', keywords: 'apm red latency errors' }] },
-  { title: 'Infrastructure', items: [{ path: '/infrastructure', label: 'Infrastructure', icon: 'infrastructure', module: 'infrastructure', keywords: 'hosts servers nodes' }] },
   { title: 'Respond', items: [{ path: '/alerting', label: 'Alerts', icon: 'alerting', module: 'alerting', keywords: 'alerting alerts rules silences notifications', children: ALERT_PAGES }] },
   {
-    title: 'Platform',
+    title: 'Manage',
     items: [
       { path: '/agents', label: 'Agents', icon: 'agents', module: 'agents', keywords: 'install fleet tokens' },
       { path: '/datasources', label: 'Data Sources', icon: 'datasources', keywords: 'prometheus loki tempo alertmanager' },

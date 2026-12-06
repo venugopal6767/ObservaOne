@@ -228,6 +228,8 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 .cards-1 { grid-template-columns: minmax(0, 1fr); }
 .cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* any number of tiles (Overview has 1-7, depending on the modules): as many columns as fit */
+.cards-auto { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; min-width: 0; position: relative; }
 .panel-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-height: 28px; }
@@ -359,6 +361,8 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .field .input, .field .select { width: 100%; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .error-box { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.4); color: var(--red-text-2); }
+.warn-box { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-sm); background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.45); color: var(--orange-text); margin-bottom: 14px; }
+.warn-box > span:last-child { flex: 1; display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
 .info-box { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.35); color: var(--blue-text-2); margin-bottom: 14px; }
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 34px 16px; color: var(--muted); text-align: center; }
 .empty .ic { color: var(--dim); }

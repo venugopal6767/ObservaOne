@@ -104,9 +104,9 @@ export function ErrorState({ error, what = 'Data' }: { error: unknown; what?: st
   return <StateView kind="error" title={`${what} could not be loaded`} text={e?.message || 'Unknown error'} />;
 }
 
-export function InfoBox({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'ok' | 'error' }) {
-  const Icon = tone === 'ok' ? Check : tone === 'error' ? AlertTriangle : Info;
-  return <div className={tone === 'ok' ? 'ok-box' : tone === 'error' ? 'error-box' : 'info-box'}><span className="ic"><Icon size={16} aria-hidden /></span><span>{children}</span></div>;
+export function InfoBox({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'ok' | 'error' | 'warn' }) {
+  const Icon = tone === 'ok' ? Check : tone === 'error' || tone === 'warn' ? AlertTriangle : Info;
+  return <div className={tone === 'ok' ? 'ok-box' : tone === 'error' ? 'error-box' : tone === 'warn' ? 'warn-box' : 'info-box'}><span className="ic"><Icon size={16} aria-hidden /></span><span>{children}</span></div>;
 }
 
 // ---------------- timestamps ----------------

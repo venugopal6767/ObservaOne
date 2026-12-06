@@ -15,7 +15,7 @@ two equal (`tests/metrics-consistency.test.js`).
 | CPU usage | `1 - idle time / total time` over 5 min, per server; the ObservaOne Go agent's own value (`observaone_cpu_utilization_ratio`, its last collection) when present | % of all cores (0-100) | `observaone_cpu_utilization_ratio`, `node_cpu_seconds_total`, `windows_cpu_time_total{core!=""}` |
 | Memory usage | `1 - available / total` | % of physical memory | `node_memory_MemAvailable_bytes / MemTotal`, `windows_memory_available_bytes / physical_total` |
 | Disk usage | space used on the **fullest** filesystem of the server (pseudo filesystems excluded) | % | `node_filesystem_avail/size_bytes`, `windows_logical_disk_free/size_bytes` |
-| Lowest disk free (Infrastructure) | `100 - Disk usage` | % | same |
+| Disk used, fullest filesystem (Infrastructure; was "Lowest disk free") | same as Disk usage | % | same |
 | Network traffic | bytes received + sent per second, physical interfaces only | bytes/s | `node_network_{receive,transmit}_bytes_total`, `windows_net_bytes_total` |
 | Process CPU | CPU used by the process **as a share of the whole server**, like host CPU (100% = every core busy); the table also shows **cores used** (1.0 = one core fully busy) | % of server, cores | `namedprocess_namegroup_cpu_seconds_total`, `windows_process_cpu_time_total` / number of cores |
 | CPU by core | `1 - idle / total` per core | % of that core | as CPU |

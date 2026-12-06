@@ -15,7 +15,7 @@ import { Logo } from '@/components/Logo';
 
 export function Shell({ children }: { children: ReactNode }) {
   const app = useApp();
-  const { me, can, canOpen, moduleOn, range, setRange, refreshMs, setRefreshMs, refreshAll, dsChip, setDsChip, pref, savePref } = app;
+  const { me, can, canOpen, moduleOn, range, setRange, refreshMs, setRefreshMs, refreshAll, dsChip, setDsChip, pref, savePref, logout } = app;
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -121,6 +121,8 @@ export function Shell({ children }: { children: ReactNode }) {
                     <div key={i.path}>
                       <NavLink to={i.path} title={i.label} className={() => `nav-item ${active === i.path ? 'active' : ''}`}>
                         <span className="ic"><Icon size={17} strokeWidth={1.8} aria-hidden /></span><span className="label">{i.label}</span>
+                        {/* same number as the bell: active alerts, red when one is critical */}
+                        {i.path === '/alerting' && !!bell.data?.active && <span className={`nav-count ${bell.data.critical ? '' : 'warn'}`} aria-label={`${bell.data.active} active alerts`}>{bell.data.active > 99 ? '99+' : bell.data.active}</span>}
                       </NavLink>
                       {i.children && active === i.path && !collapsed && (
                         <div className="nav-sub">
@@ -142,7 +144,13 @@ export function Shell({ children }: { children: ReactNode }) {
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             <span className="label">Collapse</span>
           </button>
-          <div className="who">Signed in as {me.user.username}<br />Role: {me.user.role}</div>
+          <div className="side-account">
+            <NavLink to="/settings?tab=profile" title="My profile & security">
+              <span className="avatar" style={{ width: 28, height: 28, fontSize: 12 }}>{(me.user.displayName || me.user.username).slice(0, 1).toUpperCase()}</span>
+              <span className="who-name"><span className="ell">{me.user.displayName || me.user.username}</span><small>{me.user.role}</small></span>
+            </NavLink>
+            <button className="icon-btn" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut size={16} /></button>
+          </div>
         </div>
       </nav>
 

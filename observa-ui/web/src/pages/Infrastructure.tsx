@@ -1,7 +1,7 @@
 // Infrastructure: every server (scraped by Prometheus or sending through the ObservaOne Agent), as a
 // table or a host map coloured by CPU, memory or free disk. Problems sort first.
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LayoutDashboard, Plus } from 'lucide-react';
 import { api, type PromVector } from '@/lib/api';
 import { fmt, ago } from '@/lib/format';
@@ -27,6 +27,10 @@ export default function Infrastructure() {
   const [view, setView] = useState<'table' | 'map'>('table');
   const [metric, setMetric] = useState<Metric>('cpu');
   const [env, setEnv] = useState('');
+  // status filter in the address, so Overview's "Show servers" opens the right list: ?status=down | silent | up | ...
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') || '';
+  const setStatus = (v: string) => { const n = new URLSearchParams(params); if (v) n.set('status', v); else n.delete('status'); setParams(n, { replace: true }); };
 
   const q = usePlainQuery(['infrastructure'], async () => {
     // host list is required; CPU/memory/disk are extras: if they fail we say so (partial data), never show 0
@@ -35,13 +39,19 @@ export default function Infrastructure() {
     const [targets, cpu, mem, disk] = await Promise.all([api<Target[]>('/prom/targets'), extra('CPU', CPU), extra('Memory', MEM), extra('Disk', DISK)]);
     const m = (r: { result: PromVector }) => new Map(r.result.map((x) => [x.metric.host, Number(x.value[1])]));
     setDsChip({ label: 'Prometheus', tone: 'ok' });
-    return { targets, C: m(cpu), M: m(mem), D: m(disk), failed };
+    // disk is shown as % USED of the fullest filesystem, the same way as the host page (it was "lowest % free")
+    const used = new Map([...m(disk)].map(([h, free]) => [h, 100 - free]));
+    return { targets, C: m(cpu), M: m(mem), D: used, failed };
   });
 
-  const servers = useMemo(() => (q.data?.targets || []).filter((t) => (t.job === 'windows' || t.job === 'linux') && (!env || t.env === env))
+  const inEnv = useMemo(() => (q.data?.targets || []).filter((t) => (t.job === 'windows' || t.job === 'linux') && (!env || t.env === env))
     .sort((a, b) => (STATUS_RANK[asStatus(a.health)] - STATUS_RANK[asStatus(b.health)]) || a.host.localeCompare(b.host)), [q.data, env]); // eslint-disable-line react-hooks/exhaustive-deps
+  const servers = useMemo(() => inEnv.filter((t) => {
+    const st = asStatus(t.health);
+    return !status || st === status || (status === 'silent' && (st === 'not_reporting' || st === 'offline'));
+  }), [inEnv, status]);
   const envs = useMemo(() => [...new Set((q.data?.targets || []).map((t) => t.env).filter(Boolean))].sort(), [q.data]);
-  const pager = usePager(servers, 50, env);
+  const pager = usePager(servers, 50, `${env}|${status}`);
 
   const head = <PageHead title="Infrastructure" sub="Every server: scraped by Prometheus or sending through the ObservaOne Agent"
     actions={can('integrations.manage') && canOpen('/agents') ? <Link className="btn btn-primary" to="/infrastructure/add"><Plus size={15} />Add target</Link> : undefined} />;
@@ -54,7 +64,7 @@ export default function Infrastructure() {
   const live = (map: Map<string, number>, t: Target) => (showsLive(t.health) ? map.get(t.host) : undefined);
   const value = (t: Target) => live(metric === 'cpu' ? C : metric === 'mem' ? M : D, t);
   const seen = (t: Target) => t.lastHeartbeat || t.lastScrape || null;
-  const counts = countStatuses(servers);
+  const counts = countStatuses(inEnv); // the chips count the whole environment, whatever status is picked
   const cell = (map: Map<string, number>, t: Target, higherIsWorse = true) => {
     if (!showsLive(t.health)) {
       const s = seen(t);
@@ -71,18 +81,23 @@ export default function Infrastructure() {
         <Tabs items={[['table', 'Table'], ['map', 'Host map']]} active={view} onChange={setView} label="View" />
         {envs.length > 0 && <Select className="select select-sm" label="Environment" value={env} onChange={setEnv} options={[['', 'All environments'] as [string, string], ...envs.map((e) => [e, e] as [string, string])]} />}
         <div className="grow" />
-        {view === 'map' && <><span className="muted">Colour by</span><Select className="select select-sm" label="Colour by" value={metric} onChange={setMetric} options={[['cpu', 'CPU'], ['mem', 'Memory'], ['disk', 'Lowest disk free']]} /></>}
+        {view === 'map' && <><span className="muted">Colour by</span><Select className="select select-sm" label="Colour by" value={metric} onChange={setMetric} options={[['cpu', 'CPU'], ['mem', 'Memory'], ['disk', 'Disk used (fullest)']]} /></>}
       </div>
-      {servers.length > 0 && (
-        <div className="status-summary" aria-label="Servers by status">
-          <b>{counts.total} {counts.total === 1 ? 'server' : 'servers'}</b>
-          {statusParts(counts).map(([k, n]) => <span key={k}><i className="dot" style={{ background: STATUS_META[k].color }} />{n} {STATUS_META[k].label.toLowerCase()}</span>)}
+      {inEnv.length > 0 && (
+        <div className="status-chips" role="group" aria-label="Filter by status">
+          <button className={!status ? 'active' : ''} aria-pressed={!status} onClick={() => setStatus('')}>All <b>{counts.total}</b></button>
+          {statusParts(counts).map(([k, n]) => (
+            <button key={k} className={status === k ? 'active' : ''} aria-pressed={status === k} onClick={() => setStatus(status === k ? '' : k)}>
+              <i className="dot" style={{ background: STATUS_META[k].color }} />{STATUS_META[k].label} <b>{n}</b>
+            </button>
+          ))}
+          {status === 'silent' && <button className="active" aria-pressed onClick={() => setStatus('')}>Not reporting + offline <b>{servers.length}</b></button>}
         </div>
       )}
       {failed.length > 0 && <StateBanner>Some values could not be loaded and show "-". {failed.join(' · ')}</StateBanner>}
       {!servers.length ? (
         <TableWrap label="Hosts">
-          <StateView kind="empty" title={env ? `No hosts in ${env}` : 'No monitored hosts yet'}
+          <StateView kind="empty" title={status && inEnv.length ? 'No servers with this status' : env ? `No hosts in ${env}` : 'No monitored hosts yet'}
             text="Install the ObservaOne Agent on a server, or add it to prometheus/targets/windows.yml or linux.yml."
             action={canOpen('/agents') ? <Link to="/agents?tab=install" className="btn btn-sm btn-primary">Install an agent</Link> : undefined} />
         </TableWrap>
@@ -93,7 +108,7 @@ export default function Infrastructure() {
               const v = value(t);
               const st = asStatus(t.health);
               const bg = st === 'down' ? 'var(--crit)' : st !== 'up' ? 'var(--unknown)'
-                : thresholdColor(v, metric === 'disk' ? { warn: 20, crit: 10, lowerIsWorse: true, base: 'ok' } : { warn: 80, crit: 90, base: 'ok' });
+                : thresholdColor(v, { warn: 80, crit: 90, base: 'ok' }); // disk is % used too: same thresholds
               return (
                 <button key={`${t.job}-${t.host}`} role="listitem" className="host-tile" style={{ background: bg, color: bg.startsWith('#') ? readableOn(bg) : '#fff' }}
                   title={`${t.host} · ${STATUS_META[st].label}${v !== undefined ? ` · ${fmt(v, 'percent')}` : seen(t) ? ` · last seen ${ago(seen(t)!)}` : ''}`} onClick={() => (canOpen('/metrics') ? navigate(`/metrics/host/${encodeURIComponent(t.host)}`) : canOpen('/dashboards') && openDash(t))}>
@@ -103,9 +118,9 @@ export default function Infrastructure() {
             })}
           </div>
           <div className="hostmap-legend muted">
-            <span><i style={{ background: 'var(--ok)' }} />{metric === 'disk' ? '≥ 20% free' : '< 80%'}</span>
-            <span><i style={{ background: 'var(--warn)' }} />{metric === 'disk' ? '10–20% free' : '80–90%'}</span>
-            <span><i style={{ background: 'var(--crit)' }} />{metric === 'disk' ? '< 10% free' : '≥ 90%'} or down</span>
+            <span><i style={{ background: 'var(--ok)' }} />&lt; 80%</span>
+            <span><i style={{ background: 'var(--warn)' }} />80–90%</span>
+            <span><i style={{ background: 'var(--crit)' }} />≥ 90% or down</span>
             <span><i style={{ background: 'var(--unknown)' }} />not reporting, offline or disabled (—)</span>
             {(canOpen('/metrics') || canOpen('/dashboards')) && <span className="dim">Click a host to open its details</span>}
           </div>
@@ -113,7 +128,7 @@ export default function Infrastructure() {
       ) : (
         <TableWrap label="Hosts">
           <table className="tbl">
-            <thead><tr>{['Server', 'Status', 'OS', 'Env', 'Role', 'CPU', 'Memory', 'Lowest disk free', 'Last seen', ''].map((x, i) => <th key={x || i} className={i >= 5 && i <= 7 ? 'num' : ''}>{x}</th>)}</tr></thead>
+            <thead><tr>{['Server', 'Status', 'OS', 'Env', 'Role', 'CPU', 'Memory', 'Disk used (fullest)', 'Last seen', ''].map((x, i) => <th key={x || i} className={i >= 5 && i <= 7 ? 'num' : ''}>{x}</th>)}</tr></thead>
             <tbody>
               {pager.rows.map((t) => (
                 <tr key={`${t.job}-${t.host}-${t.instance}`}>
@@ -127,7 +142,7 @@ export default function Infrastructure() {
                     {t.scrapeHealth && t.scrapeHealth !== 'up' && (t.collection || []).length > 1 && <div className="c-orange" style={{ fontSize: 11, marginTop: 3 }} title={t.scrapeError || ''}>Prometheus scrape: {t.scrapeHealth}</div>}</td>
                   <td>{t.os === 'windows' ? 'Windows' : 'Linux'}</td>
                   <td>{t.env || '-'}</td><td>{t.role || '-'}</td>
-                  {cell(C, t)}{cell(M, t)}{cell(D, t, false)}
+                  {cell(C, t)}{cell(M, t)}{cell(D, t)}
                   <td className="dim" title={t.source === 'agent' ? 'Last heartbeat (or data) from the agent' : 'Last scrape by Prometheus'}>{seen(t) ? <Time ms={Date.parse(seen(t)!)} text={ago(seen(t)!)} /> : 'never'}</td>
                   <td>{canOpen('/dashboards') && <button className="icon-btn" title="Open dashboard" aria-label={`Open dashboard for ${t.host}`} onClick={() => openDash(t)}><LayoutDashboard size={15} /></button>}</td>
                 </tr>

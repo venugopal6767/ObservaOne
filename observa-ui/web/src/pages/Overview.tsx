@@ -1,6 +1,8 @@
 // Overview: one call (/api/overview) for the whole page. Only the parts whose module is on are drawn.
 // Every value is real, or shown as unavailable with its reason. Nothing is filled in.
 import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Bell, Send, Server, ServerOff, Download } from 'lucide-react';
 import { api, ApiError, type PromMatrix } from '@/lib/api';
 import { short, legendName } from '@/lib/format';
 import { thresholdColor, statusColor } from '@/lib/theme';
@@ -37,6 +39,9 @@ export default function Overview() {
   const { can, canOpen } = useApp();
   const navigate = useNavigate();
   const q = useRangeQuery(['overview'], (r) => api<OverviewData>('/overview', { query: r }));
+  // only for "Needs attention": does any alert reach a person? (same data as Alerts > Overview)
+  const pol = useQuery({ queryKey: ['policies'], queryFn: () => api<{ policies: { isDefault: boolean; channelNames: unknown[] }[] }>('/notifications/policies'), enabled: canOpen('/alerting'), retry: false });
+  const notif = useQuery({ queryKey: ['notifications'], queryFn: () => api<{ channels: { enabled: boolean }[] }>('/notifications'), enabled: canOpen('/alerting'), retry: false });
   const head = <PageHead title="Overview" sub="Monitor your entire infrastructure and applications" />;
 
   if (q.isPending) return <>{head}<Skeleton kind="cards" n={6} /><div style={{ marginTop: 14 }}><Skeleton kind="chart" /></div></>;
@@ -89,6 +94,30 @@ export default function Overview() {
     <StatCard key="al" label="Firing alerts" value={d.alerts.firing === null ? '-' : String(d.alerts.firing)} bell
       tone={d.alerts.firing === null ? '' : d.alerts.firing ? 'red' : 'green'} onClick={canOpen('/alerting') ? () => navigate('/alerting/active?tab=firing') : undefined}
       extra={d.alerts.error ? <Reason text={`Alerts unavailable: ${d.alerts.error}`} /> : <div className="muted tile-sub">{d.alerts.critical} critical{d.alerts.muted ? ` · ${d.alerts.muted} muted` : ''}</div>} />,
+  );
+
+  // ---- Needs attention: what to do now, each with the button that fixes it (same counts as the tiles) ----
+  type Item = { tone: 'crit' | 'warn' | ''; icon: React.ReactNode; title: string; text: string; to: string; action: string };
+  const todo: Item[] = [];
+  if (M.alerting && d.alerts.critical) todo.push({ tone: 'crit', icon: <Bell size={16} />, title: `${d.alerts.critical} critical alert${d.alerts.critical > 1 ? 's' : ''} firing`, text: `${d.alerts.firing} firing in total${d.alerts.muted ? `, ${d.alerts.muted} muted` : ''}`, to: '/alerting/active?tab=firing', action: 'Investigate' });
+  if (M.infrastructure && sv.down) todo.push({ tone: 'crit', icon: <ServerOff size={16} />, title: `${sv.down} server${sv.down > 1 ? 's are' : ' is'} down`, text: 'Prometheus gets no answer from them', to: '/infrastructure?status=down', action: 'Show servers' });
+  const silent = (sv.notReporting || 0) + (sv.offline || 0);
+  if (M.infrastructure && silent) todo.push({ tone: 'warn', icon: <Server size={16} />, title: `${silent} server${silent > 1 ? 's have' : ' has'} stopped sending data`, text: `${sv.notReporting || 0} not reporting · ${sv.offline || 0} offline`, to: '/infrastructure?status=silent', action: 'Show servers' });
+  if (M.alerting && d.alerts.firing && !d.alerts.critical) todo.push({ tone: 'warn', icon: <Bell size={16} />, title: `${d.alerts.firing} alert${d.alerts.firing > 1 ? 's' : ''} firing`, text: 'none critical', to: '/alerting/active?tab=firing', action: 'Investigate' });
+  const noChannel = notif.data && !notif.data.channels.some((c) => c.enabled);
+  const defaultEmpty = pol.data?.policies.some((p) => p.isDefault && !p.channelNames.length);
+  if (noChannel || defaultEmpty) todo.push({ tone: '', icon: <Send size={16} />, title: noChannel ? 'Alerts reach nobody' : 'Some alerts reach nobody', text: noChannel ? 'No notification channel is connected' : 'The Default policy has no channel', to: noChannel ? '/alerting/channels' : '/alerting/policies', action: noChannel ? 'Add channel' : 'Fix policy' });
+  if (M.infrastructure && sv.total === 0 && canOpen('/agents')) todo.push({ tone: '', icon: <Download size={16} />, title: 'No servers are monitored yet', text: 'Install the ObservaOne Agent and the server appears within a minute', to: '/agents?tab=install', action: 'Install agent' });
+  const attention = (
+    <Panel title="Needs attention" right={canOpen('/alerting') ? <Link to="/alerting" className="dim" style={{ fontSize: 12.5 }}>All alerts</Link> : undefined}>
+      {!todo.length ? <StateView kind="empty" title="Nothing needs attention" text="No server is down or silent, nothing critical is firing, and alerts reach people." />
+        : <div className="attention">{todo.map((t) => (
+          <div key={t.title} className={`attention-row ${t.tone}`}>
+            <span className={t.tone === 'crit' ? 'c-red' : t.tone === 'warn' ? 'c-orange' : 'dim'}>{t.icon}</span>
+            <span className="txt"><b>{t.title}</b><small>{t.text}</small></span>
+            <Link className={`btn btn-sm ${t.tone ? '' : 'btn-primary'}`} to={t.to}>{t.action}</Link>
+          </div>))}</div>}
+    </Panel>
   );
 
   const seriesPanel = (title: string, s2: { result: PromMatrix } | null, errMsg: string | null, unit: string) => {
@@ -144,7 +173,9 @@ export default function Overview() {
   return (
     <>
       {head}
-      <div className={`grid cards-${tiles.length}`}>{tiles}</div>
+      {/* cards-auto: any number of tiles fits (a fixed cards-N class broke with 7 tiles: one tile per row) */}
+      <div className="grid cards-auto">{tiles}</div>
+      <div style={{ marginTop: 14 }}>{attention}</div>
       {M.services && (
         <div className="grid cols-2" style={{ marginTop: 14 }}>
           {seriesPanel('Request Rate', d.rpsSeries, d.rpsError || d.servicesError, 'reqps')}

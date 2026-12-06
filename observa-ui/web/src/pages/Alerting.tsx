@@ -1,8 +1,8 @@
 // Alerts (hybrid: Prometheus evaluates, Alertmanager groups / silences / routes, ObservaOne shows and records).
 // One page component for the Alerts sub-pages (left menu): Overview, Active Alerts, Alert Rules, Notification Policies,
-// Notification Channels, Silences, Inhibition. Old links (/alerting?tab=firing, from messages already sent) still work.
+// Channels, Silences & maintenance (with automatic muting = inhibition). Old links (/alerting?tab=firing, from messages already sent) still work.
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2, BellOff, Bell, Search, LineChart, Server, BookOpen, ExternalLink, Send, Route, Activity, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -26,10 +26,10 @@ const SECTIONS: Record<Section, [string, string]> = {
   overview: ['Alerts', 'What is firing, what was noisy, and whether notifications reach people'],
   active: ['Active Alerts', 'View and investigate the alerts of your environment: firing, pending and resolved'],
   rules: ['Alert Rules', 'What Prometheus checks; create alerts by picking a metric (or PromQL), test before saving'],
-  policies: ['Notification Policies', 'Which alerts go to which channels, grouped and repeated how: checked top to bottom, the first match sends'],
-  channels: ['Notification Channels', 'Where alerts are sent: create a channel once and use it in notification policies'],
-  silences: ['Silences', 'Alerts muted for a while (maintenance, known issue): they still show here, nobody is notified'],
-  inhibition: ['Inhibition', 'Alerts muted while a related, more important alert fires (a server down hides its CPU and disk warnings)'],
+  policies: ['Who gets notified', 'An alert goes down this list and stops at the first policy that matches; anything that matches none goes to Default'],
+  channels: ['Channels', 'Where alerts are sent: connect a channel once, then pick it in Who gets notified'],
+  silences: ['Silences & maintenance', 'Why an alert did not notify anyone: silences you set, and automatic muting while a bigger problem fires'],
+  inhibition: ['Silences & maintenance', ''],
 };
 
 export default function Alerting() {
@@ -46,6 +46,8 @@ export default function Alerting() {
     navigate(to, { replace: true });
   }, [legacyTab, params, navigate]);
   if (legacyTab) return <StateView kind="loading" />;
+  // inhibition is now part of "Silences & maintenance" (automatic muting); old links land there
+  if (location.pathname === '/alerting/inhibition') return <Navigate to="/alerting/silences#automatic-muting" replace />;
   const section = ((location.pathname.replace(/^\/alerting\/?/, '') || 'overview') as Section);
   const [title, sub] = SECTIONS[section] || SECTIONS.overview;
   return (
@@ -57,7 +59,6 @@ export default function Alerting() {
       {section === 'policies' && <><PageHead title={title} sub={sub} /><Policies /></>}
       {section === 'channels' && <><PageHead title={title} sub={sub} /><Notifications /></>}
       {section === 'silences' && <SilencesPage title={title} sub={sub} />}
-      {section === 'inhibition' && <><PageHead title={title} sub={sub} /><Inhibition /></>}
     </>
   );
 }
@@ -116,6 +117,14 @@ function Overview({ title, sub }: { title: string; sub: string }) {
   return (
     <>
       <PageHead title={title} sub={sub} actions={<CreateButton />} />
+      {/* the most important setup gap gets a banner, not a line of small text */}
+      {notif.data && pol.data && (!ch.some((c) => c.enabled) || pol.data.policies.some((p) => p.isDefault && !p.channelNames.length)) && (
+        <InfoBox tone="warn">
+          <span><b>{ch.some((c) => c.enabled) ? 'Some alerts reach nobody.' : 'Nobody is notified yet.'}</b>{' '}
+          {ch.some((c) => c.enabled) ? 'The Default policy has no channel: alerts that match no other policy are only shown here.' : 'No channel is connected, so alerts are only shown in ObservaOne. Connect Slack, Teams, email, a webhook or PagerDuty.'}</span>
+          <Link className="btn btn-sm btn-primary" style={{ marginLeft: 'auto' }} to={ch.some((c) => c.enabled) ? '/alerting/policies' : '/alerting/channels'}>{ch.some((c) => c.enabled) ? 'Fix Default policy' : 'Connect a channel'}</Link>
+        </InfoBox>
+      )}
       {list.isError && <ErrorState error={list.error} what="Alerts" />}
       <div className="grid cards-4" style={{ marginBottom: 16 }}>
         <StatCard label="Firing alerts" value={n(firing.length)} tone={firing.length ? 'red' : 'green'} extra={crit ? `${crit} critical` : 'none critical'} onClick={() => navigate('/alerting/active?tab=firing')} />
@@ -402,6 +411,10 @@ function SilencesPage({ title, sub }: { title: string; sub: string }) {
               </table>
             </TableWrap>
           )}
+      {/* inhibition, in plain words: one notification for the bigger problem instead of ten for its symptoms */}
+      <h2 id="automatic-muting" className="section-title" style={{ margin: '22px 0 4px', fontSize: 16 }}>Automatic muting</h2>
+      <p className="dim" style={{ margin: '0 0 12px', fontSize: 13 }}>While a bigger problem fires, the smaller alerts it causes are muted, so people get one message instead of ten (Alertmanager inhibition rules).</p>
+      <Inhibition />
     </>
   );
 }
